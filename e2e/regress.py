@@ -41,7 +41,7 @@ class Project:
         (self.dir / rel).unlink()
 
     def build(self, *goals, exe=None, ok=True, cwd=None):
-        cmd = [exe or a.mvq, "-o", "-B", f"-Dmaven.repo.local={a.repo}", *(goals or ["compile"])]
+        cmd = [exe or a.mvq, *([] if os.environ.get("MVQ_ONLINE") else ["-o"]), "-B", f"-Dmaven.repo.local={a.repo}", *(goals or ["compile"])]
         r = subprocess.run(cmd, cwd=cwd or self.dir, env=ENV, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if (r.returncode == 0) != ok:
             log = "\n".join(l for l in (r.stdout + r.stderr).splitlines() if "[ERROR]" in l or "[mvq]" in l)

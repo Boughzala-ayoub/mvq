@@ -10,6 +10,7 @@ The step `hand-corrupt Service.class` in the group `stale` fails with stock Mave
 Groups are independent, so you can start them as separate processes.
 
 All scripts need `mvn` on PATH and `JAVA_HOME`. They run offline, with the repository in `MVQ_M2_REPO` or else `~/.m2/repository`.
+With `MVQ_ONLINE=1` set, Maven downloads what is missing.
 `regress.py --mvq path/to/mvq --repo REPO` has one test for each mistake found in review. It also needs Lombok, Error Prone 2.42.0 and
 `spring-boot-configuration-processor` in REPO.
 `real.py --mvq path/to/mvq --project CLONE --oracle OTHER_DIR -- <maven arguments>` edits CLONE at random and compares it with a clean build in OTHER_DIR.

@@ -34,7 +34,7 @@ fn main() -> ExitCode {
         }
         Some(":verify") => verify::run(&args[1..]),
         Some(":help") | None => {
-            println!("mvq <maven arguments>          run this project's own Maven, skipping needless compiles\nmvq :verify [maven arguments]  compare all class files with a clean stock Maven build of a copy\nmvq :stop                      stop background compile workers\n\nCache: {}\nMVQ=off runs stock Maven.", store::home().display());
+            println!("mvq {}\n\nmvq <maven arguments>          run this project's own Maven, skipping needless compiles\nmvq :verify [maven arguments]  compare all class files with a clean stock Maven build of a copy\nmvq :stop                      stop background compile workers\n\nCache: {}\nMVQ=off runs stock Maven.", env!("CARGO_PKG_VERSION"), store::home().display());
             Ok(0)
         }
         _ => run(&me, &args),

@@ -1,0 +1,109 @@
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.event_name != 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-26-intel] # GitHub often has no Apple silicon free
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      MVQ_ONLINE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: cargo test --locked --release
+      - run: cargo clippy --locked --release --all-targets -- -D warnings
+      - run: cargo build --locked --release
+      - name: compare with plain Maven
+        run: |
+          mvn -v
+          PY=$(command -v python3 || command -v python); T=$PWD/target/release/mvq
+          if [ "$RUNNER_OS" = Windows ]; then T=$T.exe; fi
+          for a in org.projectlombok:lombok:1.18.38 org.springframework.boot:spring-boot-configuration-processor:3.5.14; do mvn -B -q dependency:get -Dartifact=$a; done
+          # "stale" is missing here: one of its steps fails with plain Maven too
+          for g in sources breakfix goals reactor conc; do "$PY" e2e/diff.py --tool "$T" --only $g > $g.log 2>&1 || touch failed & done
+          "$PY" e2e/regress.py --mvq "$T" --repo ~/.m2/repository --jobs 2 > regress.log 2>&1 || touch failed
+          wait
+          for l in *.log; do echo "::group::$l"; cat $l; echo "::endgroup::"; done
+          [ ! -e failed ]
+  jars:
+    # the Java programs inside mvq are the ones from java/src
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          cp -r java/dist old
+          bash java/build.sh
+          for j in ext worker; do unzip -q old/mvq-$j.jar -d a/$j; unzip -q java/dist/mvq-$j.jar -d b/$j; done
+          diff -r -I '^Created-By' a b
+  draft:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: [test, jars]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --draft # a public one without its files would break the install command
+  release:
+    needs: draft
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: mvq-windows-x64.exe, exe: mvq.exe }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, name: mvq-linux-x64, exe: mvq }
+          - { os: macos-26-intel, target: aarch64-apple-darwin, name: mvq-macos-arm64, exe: mvq }
+          - { os: macos-26-intel, target: x86_64-apple-darwin, name: mvq-macos-x64, exe: mvq }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: |
+          cp target/${{ matrix.target }}/release/${{ matrix.exe }} ${{ matrix.name }}
+          (sha256sum ${{ matrix.name }} || shasum -a 256 ${{ matrix.name }}) > ${{ matrix.name }}.sha256
+          gh release upload "$GITHUB_REF_NAME" ${{ matrix.name }} ${{ matrix.name }}.sha256 --clobber
+  install:
+    # the commands from the README work
+    if: github.event_name == 'release'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          irm https://raw.githubusercontent.com/Boughzala-ayoub/mvq/main/install.ps1 | iex
+          mvq :help
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -notlike '*\Programs\mvq*') { throw 'not on the PATH' }
+      - if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Boughzala-ayoub/mvq/main/install.sh | sh
+          ~/.local/bin/mvq :help

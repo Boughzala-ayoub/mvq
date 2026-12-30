@@ -918,7 +918,7 @@ class OracleCache:
 
 def maven_base(repo: Path) -> list[str]:
     return [
-        "-o",
+        *([] if os.environ.get("MVQ_ONLINE") else ["-o"]),
         "-B",
         f"-Dmaven.repo.local={repo}",
         "-DskipTests",
