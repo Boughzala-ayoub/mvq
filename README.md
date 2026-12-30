@@ -17,7 +17,25 @@ The last line of a build says what happened. This is [Dropwizard](https://github
 
 ## Install
 
-You need [Rust](https://rustup.rs) to build it, and a project that already builds with Maven on JDK 11 or newer.
+Windows, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/Boughzala-ayoub/mvq/main/install.ps1 | iex
+```
+
+Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Boughzala-ayoub/mvq/main/install.sh | sh
+```
+
+The script downloads one program of less than 1.5 MB and checks its SHA-256. On Windows it also adds the program to your PATH. On Linux the program goes to `~/.local/bin`, and the script tells you if your shell does not look there. It needs no administrator rights.
+
+You need a project that already builds with Maven on JDK 11 or newer, and nothing else.
+
+To update, run the same command again.
+
+There is no ready program for macOS yet. Build it with [Rust](https://rustup.rs), which also works on the other systems:
 
 ```sh
 cargo install --git https://github.com/Boughzala-ayoub/mvq mvq
@@ -25,14 +43,16 @@ cargo install --git https://github.com/Boughzala-ayoub/mvq mvq
 
 ## Use
 
+Go to your project and type `mvq` instead of `mvn`:
+
 ```sh
-mvq clean test-compile     # once per project, so that mvq knows every module
-mvq test-compile           # from then on
+mvq test-compile
+mvq -T1C -pl web -am test
 ```
 
-All Maven arguments work, for example `mvq -T1C -pl web -am test`. mvq uses the project's `mvnw` if there is one, else the `mvn` on your PATH.
+All Maven arguments work. mvq uses the project's `mvnw` if there is one, else the `mvn` on your PATH.
 
-If Maven already built the project and you leave out that first `clean`, your first edit still costs the full price. Later a `clean` is cheap, because mvq puts back the classes of every module whose inputs are the same.
+If Maven already built the project, your first edit still costs the full price, because mvq has not seen the modules compile yet. Run `mvq clean test-compile` once to avoid that. Later a `clean` is cheap, because mvq puts back the classes of every module whose inputs are the same.
 
 ### With the Maven daemon
 
@@ -97,7 +117,7 @@ I tested on Windows 11 with Maven 3.9 and JDK 21, and ran a few of the tests on 
 | `MVQ_HOME` | Folder for the cache. The default is `%LOCALAPPDATA%\mvq` on Windows and `~/.cache/mvq` elsewhere. |
 | `MVQ_DEBUG=1` | Print the decision for each compile step. |
 
-Once a day mvq deletes the oldest cached classes above 4 GB. To remove mvq, run `mvq :stop` and `cargo uninstall mvq`, then delete the cache folder.
+Once a day mvq deletes the oldest cached classes above 4 GB. To remove mvq, run `mvq :stop`, then delete the cache folder and the program (`%LOCALAPPDATA%\Programs\mvq` on Windows, `~/.local/bin/mvq` on Linux).
 
 ## How I measured
 

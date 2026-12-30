@@ -63,7 +63,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --draft # a public one without its files would break the install command
+      - run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes --draft # a public one without its files would break the install command
   release:
     needs: draft
     permissions:
@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-26-intel]
+        os: [windows-latest, ubuntu-latest] # add macos-26-intel once a release has its program
     runs-on: ${{ matrix.os }}
     steps:
       - if: runner.os == 'Windows'
