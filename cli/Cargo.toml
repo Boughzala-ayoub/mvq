@@ -1,0 +1,12 @@
+[package]
+name = "mvq"
+version = "0.1.0"
+edition = "2021"
+description = "Run any existing Maven build and skip the compiles that cannot change anything"
+license = "MIT"
+repository = "https://github.com/Boughzala-ayoub/mvq"
+
+[dependencies]
+blake3 = "1"
+classabi = { path = "../classabi" }
+getrandom = "0.3"

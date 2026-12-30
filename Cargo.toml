@@ -1,0 +1,7 @@
+[workspace]
+members = ["classabi", "cli"]
+resolver = "2"
+
+[profile.release]
+lto = "thin"
+strip = true
