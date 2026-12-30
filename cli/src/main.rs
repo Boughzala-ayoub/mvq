@@ -276,18 +276,18 @@ impl Boost {
     }
 }
 
-/// The worker outlives us. If it inherited our output pipe, whoever reads that pipe would wait for it.
+/// The worker outlives us. If it inherited a pipe, ours or one that leaked into us, whoever reads that pipe would wait for it.
 fn keep_handles_private() {
     #[cfg(windows)]
     {
         use std::ffi::c_void;
         extern "system" {
-            fn GetStdHandle(which: u32) -> *mut c_void;
             fn SetHandleInformation(handle: *mut c_void, mask: u32, flags: u32) -> i32;
         }
-        for which in [-10i32, -11, -12] {
-            // SAFETY: plain Win32 calls on this process's own standard handles; invalid handles just make them fail.
-            unsafe { SetHandleInformation(GetStdHandle(which as u32), 1, 0) };
+        // ponytail: tries the first 16384 possible handles (1 ms). `CommandExt::inherit_handles(false)` once Rust has it in stable.
+        for handle in (4..=0x10000usize).step_by(4) {
+            // SAFETY: a plain Win32 call that only stops this process's own handles from being inherited; it fails on numbers that are no handle.
+            unsafe { SetHandleInformation(handle as *mut c_void, 1, 0) };
         }
     }
 }

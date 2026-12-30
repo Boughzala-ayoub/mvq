@@ -40,9 +40,9 @@ class Project:
     def rm(self, rel):
         (self.dir / rel).unlink()
 
-    def build(self, *goals, exe=None, ok=True, cwd=None):
+    def build(self, *goals, exe=None, ok=True, cwd=None, env=ENV, **popen):
         cmd = [exe or a.mvq, *([] if os.environ.get("MVQ_ONLINE") else ["-o"]), "-B", f"-Dmaven.repo.local={a.repo}", *(goals or ["compile"])]
-        r = subprocess.run(cmd, cwd=cwd or self.dir, env=ENV, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r = subprocess.run(cmd, cwd=cwd or self.dir, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", **popen)
         if (r.returncode == 0) != ok:
             log = "\n".join(l for l in (r.stdout + r.stderr).splitlines() if "[ERROR]" in l or "[mvq]" in l)
             raise AssertionError(f"expected {'success' if ok else 'failure'} of {goals}\n{log[:1200] or (r.stdout + r.stderr)[-1200:]}")
@@ -313,7 +313,21 @@ def restore_without_resources():
     q.build(); assert "1 compile steps skipped" in q.clean_build(); q.same_as_clean()
 
 
+def worker_holds_no_foreign_pipe():
+    if os.name != "nt":
+        return
+    q = Project("handles"); q.java("A", "")
+    env = dict(ENV, MVQ_HOME=str(WORK / "home-handles"))  # so that this build starts the worker
+    r, w = os.pipe(); os.set_inheritable(w, True)
+    q.build(env=env, close_fds=False); os.close(w)
+    closed = threading.Event(); threading.Thread(target=lambda: (os.read(r, 1), closed.set()), daemon=True).start()
+    ok = closed.wait(10)
+    subprocess.run([a.mvq, ":stop"], env=env, capture_output=True)
+    assert ok, "the worker keeps a pipe open that it inherited"
+
+
 TESTS = {
+    "worker holds no foreign pipe": worker_holds_no_foreign_pipe,
     "restore without resources": restore_without_resources,
     "IDE replaces a class": lambda: ide_replaces_what_javac_wrote("replace", "ide-replace"),
     "IDE deletes a class": lambda: ide_replaces_what_javac_wrote("delete", "ide-delete"),

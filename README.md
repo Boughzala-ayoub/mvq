@@ -99,7 +99,7 @@ A skipped compile that was needed is the worst thing a tool like this can do, be
 
 - [`e2e/diff.py`](e2e/diff.py) makes small projects and changes them in 51 ways. In 50 the classes are the same. The other one is a class file that the test damages by hand, and plain Maven does not notice that either.
 - [`e2e/real.py`](e2e/real.py) makes random edits in a real project. Dropwizard, mall and HttpClient each got 40 edits with a comparison after every fifth. No file was different.
-- [`e2e/regress.py`](e2e/regress.py) has 23 tests, one for each serious mistake found in review.
+- [`e2e/regress.py`](e2e/regress.py) has 24 tests, one for each serious mistake found in review.
 
 There are three gaps I know of, and [SPEC.md](SPEC.md) lists them. They need code that hardly anyone writes, such as naming an anonymous class of another module `Dep$1`.
 
